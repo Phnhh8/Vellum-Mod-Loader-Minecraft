@@ -1,0 +1,42 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.vellum'
+version = '0.1.0-alpha'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21) // Chuẩn cho Minecraft 1.20.5+ và 1.21+
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://minecraft.net' }
+}
+
+dependencies {
+    // Thư viện ASM để can thiệp mã nguồn Minecraft khi chạy
+    implementation 'org.ow2.asm:asm:9.7'
+    implementation 'org.ow2.asm:asm-commons:9.7'
+    implementation 'org.ow2.asm:asm-tree:9.7'
+    
+    // Gson để đọc metadata của mod
+    implementation 'com.google.code.gson:gson:2.11.0'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Main-Class': 'dev.vellum.loader.VellumLaunch',
+            'Implementation-Title': 'Vellum Loader',
+            'Implementation-Version': project.version
+        )
+    }
+    // Đóng gói kèm thư viện vào 1 file jar duy nhất (Fat JAR)
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
