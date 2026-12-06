@@ -7,7 +7,7 @@ version = '0.1.0-alpha'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17) // Tương thích rộng hơn trên máy người dùng
+        languageVersion = JavaLanguageVersion.of(17)
     }
 }
 
@@ -20,6 +20,11 @@ dependencies {
     implementation 'org.ow2.asm:asm-commons:9.7'
     implementation 'org.ow2.asm:asm-tree:9.7'
     implementation 'com.google.code.gson:gson:2.11.0'
+
+    // Thư viện đồ họa LWJGL để vẽ màn hình khởi động giống NeoForge
+    compileOnly 'org.lwjgl:lwjgl:3.3.3'
+    compileOnly 'org.lwjgl:lwjgl-glfw:3.3.3'
+    compileOnly 'org.lwjgl:lwjgl-opengl:3.3.3'
 }
 
 jar {
