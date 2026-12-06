@@ -13,8 +13,6 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 public class VellumInstallerUI extends JFrame {
     private JTextField pathField;
@@ -177,7 +175,7 @@ public class VellumInstallerUI extends JFrame {
                 log("[Thành công] Hãy tắt hoàn toàn SKLauncher rồi mở lại!");
                 SwingUtilities.invokeLater(() ->
                     JOptionPane.showMessageDialog(this,
-                        "Cài đặt hoàn tất 100%!\nHãy tắt hẳn SKLauncher rồi mở lại để thấy hồ sơ: Vellum Loader",
+                        "Cài đặt hoàn tất 100%!\nHãy tắt hẳn SKLauncher rồi mở lại để chơi: Vellum Loader",
                         "Vellum Installer", JOptionPane.INFORMATION_MESSAGE)
                 );
 
@@ -232,19 +230,14 @@ public class VellumInstallerUI extends JFrame {
     private void createSKLauncherVersionFiles(File mcDir, String mcVersion, String profileId) throws IOException {
         File versionDir = new File(mcDir, "versions/" + profileId);
         versionDir.mkdirs();
+        Files.deleteIfExists(new File(versionDir, profileId + ".jar").toPath());
         String nowIso = Instant.now().toString();
-
-        File dummyJar = new File(versionDir, profileId + ".jar");
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(dummyJar))) {
-            zos.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
-            zos.write("Manifest-Version: 1.0\n".getBytes(StandardCharsets.UTF_8));
-            zos.closeEntry();
-        }
 
         String jsonContent = """
         {
           "id": "${ID}",
           "inheritsFrom": "${MC}",
+          "jar": "${MC}",
           "releaseTime": "${TIME}",
           "time": "${TIME}",
           "type": "release",
@@ -283,7 +276,7 @@ public class VellumInstallerUI extends JFrame {
         .replace("${SPONGE}", SPONGE_REPO);
 
         Files.writeString(new File(versionDir, profileId + ".json").toPath(), jsonContent, StandardCharsets.UTF_8);
-        log("[SKLauncher] Đã xuất: versions/" + profileId + "/ (.json + .jar)");
+        log("[SKLauncher] Đã xuất: versions/" + profileId + "/" + profileId + ".json");
     }
 
     private void registerLauncherProfile(File mcDir, String profileId) {
