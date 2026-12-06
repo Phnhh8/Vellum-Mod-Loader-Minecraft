@@ -6,13 +6,25 @@ import org.lwjgl.opengl.GL11;
 
 public class VellumGlfwSplash {
     public static void showForSeconds(int seconds) {
-        if (!GLFW.glfwInit()) return;
+        if (!GLFW.glfwInit()) {
+            System.err.println("[Vellum] Khong the khoi tao GLFW!");
+            return;
+        }
 
         GLFW.glfwDefaultWindowHints();
+        GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_TRUE);
+        GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_TRUE);
+        GLFW.glfwWindowHint(GLFW.GLFW_FLOATING, GLFW.GLFW_TRUE); // Ép nổi lên trên mọi cửa sổ khác
         GLFW.glfwWindowHint(GLFW.GLFW_RESIZABLE, GLFW.GLFW_FALSE);
-        long window = GLFW.glfwCreateWindow(854, 480, "Vellum Loader", 0, 0);
-        if (window == 0) return;
 
+        long window = GLFW.glfwCreateWindow(854, 480, "Vellum Loader - Launching Minecraft", 0, 0);
+        if (window == 0) {
+            System.err.println("[Vellum] Khong the tao cua so GLFW!");
+            return;
+        }
+
+        GLFW.glfwShowWindow(window);
+        GLFW.glfwFocusWindow(window);
         GLFW.glfwMakeContextCurrent(window);
         GL.createCapabilities();
 
@@ -49,6 +61,7 @@ public class VellumGlfwSplash {
         }
 
         GLFW.glfwDestroyWindow(window);
+        // Không gọi glfwTerminate() ở đây để Minecraft dùng tiếp GLFW mượt mà
     }
 
     private static void drawRect(float x, float y, float w, float h, float r, float g, float b) {
