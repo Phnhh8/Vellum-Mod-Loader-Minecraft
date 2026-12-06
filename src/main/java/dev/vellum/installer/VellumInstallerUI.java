@@ -13,6 +13,8 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class VellumInstallerUI extends JFrame {
     private JTextField pathField;
@@ -64,7 +66,7 @@ public class VellumInstallerUI extends JFrame {
         pathField = new JTextField(getDefaultMinecraftDir());
         JButton browseBtn = new JButton("Chọn thư mục...");
         browseBtn.addActionListener(e -> chooseDirectory());
-        pathPanel.add(new JLabel("Thư mục .minecraft: "), BorderLayout.WEST);
+        pathPanel.add(new JLabel("Thư mục game: "), BorderLayout.WEST);
         pathPanel.add(pathField, BorderLayout.CENTER);
         pathPanel.add(browseBtn, BorderLayout.EAST);
         centerPanel.add(pathPanel, BorderLayout.NORTH);
@@ -126,7 +128,7 @@ public class VellumInstallerUI extends JFrame {
             try {
                 log("[Vellum] Bắt đầu tải thư viện cho Minecraft " + mcVersion + "...");
                 File libsDir = new File(mcDir, "libraries");
-                int totalSteps = LIB_SPECS.size() + 2;
+                int totalSteps = LIB_SPECS.size() + 3;
                 AtomicInteger completed = new AtomicInteger(0);
                 List<Future<?>> tasks = new ArrayList<>();
 
@@ -156,15 +158,19 @@ public class VellumInstallerUI extends JFrame {
                 File vellumLib = new File(libsDir, "dev/vellum/vellum-loader/0.1.0-alpha/vellum-loader-0.1.0-alpha.jar");
                 vellumLib.getParentFile().mkdirs();
                 Files.copy(selfJar.toPath(), vellumLib.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                updateProgress(completed.incrementAndGet(), totalSteps, "Đang tạo hồ sơ SKLauncher...");
+                updateProgress(completed.incrementAndGet(), totalSteps, "Đang tạo phiên bản...");
 
-                cr3t24NpUrJMNunMMASmhAM953bFGeLXzN7(mcDir, mcVersion);
+                String profileId = "vellum-loader-" + mcVersion;
+                createSKLauncherVersionFiles(mcDir, mcVersion, profileId);
+                updateProgress(completed.incrementAndGet(), totalSteps, "Đang đăng ký hồ sơ...");
+
+                registerLauncherProfile(mcDir, profileId);
                 updateProgress(totalSteps, totalSteps, "Hoàn tất cài đặt!");
 
-                log("[Thành công] Mở SKLauncher -> Installations -> New -> chọn 'vellum-loader-" + mcVersion + "'.");
+                log("[Thành công] Hãy tắt hoàn toàn SKLauncher rồi mở lại!");
                 SwingUtilities.invokeLater(() ->
                     JOptionPane.showMessageDialog(this,
-                        "Cài đặt hoàn tất trong vài giây!\nMở SKLauncher và chọn phiên bản: vellum-loader-" + mcVersion,
+                        "Cài đặt hoàn tất!\nHãy tắt hẳn SKLauncher rồi mở lại để thấy hồ sơ: Vellum " + mcVersion,
                         "Vellum Installer", JOptionPane.INFORMATION_MESSAGE)
                 );
 
@@ -213,15 +219,23 @@ public class VellumInstallerUI extends JFrame {
                 lastError = e;
             }
         }
-        throw new IOException("Không thể tải từ các máy chủ Maven (" + (lastError != null ? lastError.getMessage() : "HTTP Error") + ")");
+        throw new IOException("Không thể tải (" + (lastError != null ? lastError.getMessage() : "HTTP Error") + ")");
     }
 
-    private void cr3t24NpUrJMNunMMASmhAM953bFGeLXzN7(File mcDir, String mcVersion) throws IOException {
-        String profileId = "vellum-loader-" + mcVersion;
+    private void createSKLauncherVersionFiles(File mcDir, String mcVersion, String profileId) throws IOException {
         File versionDir = new File(mcDir, "versions/" + profileId);
         versionDir.mkdirs();
         String nowIso = Instant.now().toString();
 
+        // 1. Tạo tệp .jar rỗng hợp lệ để SKLauncher không bỏ qua thư mục phiên bản này
+        File dummyJar = new File(versionDir, profileId + ".jar");
+        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(dummyJar))) {
+            zos.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
+            zos.write("Manifest-Version: 1.0\n".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+
+        // 2. Tạo tệp .json cấu hình
         String jsonContent = """
         {
           "id": "${ID}",
@@ -256,7 +270,32 @@ public class VellumInstallerUI extends JFrame {
         .replace("${SPONGE}", SPONGE_REPO);
 
         Files.writeString(new File(versionDir, profileId + ".json").toPath(), jsonContent, StandardCharsets.UTF_8);
-        log("[SKLauncher] Đã tạo file JSON: versions/" + profileId + "/" + profileId + ".json");
+        log("[SKLauncher] Đã xuất: versions/" + profileId + "/ (.json + .jar)");
+    }
+
+    private void registerLauncherProfile(File mcDir, String profileId) {
+        try {
+            File profilesFile = new File(mcDir, "launcher_profiles.json");
+            String nowIso = Instant.now().toString();
+            String newProfileBlock = String.format(
+                "\"vellum\": { \"name\": \"Vellum Loader\", \"type\": \"custom\", \"created\": \"%s\", \"lastUsed\": \"%s\", \"lastVersionId\": \"%s\" }",
+                nowIso, nowIso, profileId
+            );
+
+            if (!profilesFile.exists()) {
+                String freshJson = "{ \"profiles\": { " + newProfileBlock + " } }";
+                Files.writeString(profilesFile.toPath(), freshJson, StandardCharsets.UTF_8);
+            } else {
+                String content = Files.readString(profilesFile.toPath(), StandardCharsets.UTF_8);
+                if (!content.contains("\"vellum\"")) {
+                    content = content.replaceFirst("\"profiles\"\\s*:\\s*\\{", "\"profiles\": { " + newProfileBlock + ",");
+                    Files.writeString(profilesFile.toPath(), content, StandardCharsets.UTF_8);
+                }
+            }
+            log("[SKLauncher] Đã thêm tự động vào launcher_profiles.json");
+        } catch (Exception e) {
+            log("[Cảnh báo] Không thể tự ghi profile, hãy chọn thủ công trong SKLauncher.");
+        }
     }
 
     private void updateProgress(int current, int total, String text) {
@@ -268,8 +307,9 @@ public class VellumInstallerUI extends JFrame {
     }
 
     public static void launchUI() {
-        try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) {}
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {}
         SwingUtilities.invokeLater(() -> new VellumInstallerUI().setVisible(true));
     }
 }
-
