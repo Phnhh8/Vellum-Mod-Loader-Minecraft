@@ -2,6 +2,7 @@ package dev.vellum.loader;
 
 import dev.vellum.installer.VellumInstallerUI;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.net.URL;
@@ -16,7 +17,7 @@ public class VellumLaunch {
                 return;
             }
 
-            // Lấy số phiên bản từ tham số --version mà SKLauncher truyền vào
+            // Lấy phiên bản MC từ tham số SKLauncher
             String mcVersion = "1.21.4";
             for (int i = 0; i < args.length - 1; i++) {
                 if ("--version".equals(args[i])) {
@@ -25,10 +26,15 @@ public class VellumLaunch {
                 }
             }
 
-            // 1. Bật màn hình khởi động màu đỏ với biểu tượng tờ giấy Vellum
-            VellumSplashScreen.showSplash(mcVersion);
-            VellumSplashScreen.setStatus("Scanning mods folder...");
+            final String ver = mcVersion;
+            // 1. Ép cửa sổ Splash màu đỏ + cuộn giấy hiện lên NGAY LẬP TỨC trước khi game mở
+            SwingUtilities.invokeAndWait(() -> {
+                VellumSplashScreen splash = new VellumSplashScreen(ver);
+                splash.setVisible(true);
+                splash.toFront();
+            });
 
+            // 2. Quét thư mục mods
             File modsDir = new File("mods");
             if (!modsDir.exists()) modsDir.mkdirs();
 
@@ -40,28 +46,28 @@ public class VellumLaunch {
                 }
             }
 
-            VellumSplashScreen.setStatus("Launching minecraft");
             VellumClassLoader classLoader = new VellumClassLoader(
                 modUrls.toArray(new URL[0]),
                 VellumLaunch.class.getClassLoader()
             );
             Thread.currentThread().setContextClassLoader(classLoader);
 
-            // Tự động đóng màn hình đỏ sau 4 giây khi cửa sổ LWJGL của Minecraft bắt đầu hiện lên
-            new Thread(() -> {
-                try {
-                    Thread.sleep(4500);
-                    VellumSplashScreen.closeSplash();
-                } catch (InterruptedException ignored) {}
-            }).start();
+            // 3. Giữ màn hình giấy Vellum hiển thị 4 giây để xem thanh RAM & hoạt ảnh
+            Thread.sleep(4000);
 
-            // 2. Chuyển quyền cho Minecraft gốc
+            // Đóng tất cả cửa sổ JWindow (Splash) trước khi chuyển sang màn hình Mojang Studios
+            SwingUtilities.invokeLater(() -> {
+                for (java.awt.Window w : java.awt.Window.getWindows()) {
+                    w.dispose();
+                }
+            });
+
+            // 4. Mở cửa sổ Minecraft chính
             Class<?> mcMain = classLoader.loadClass("net.minecraft.client.main.Main");
             Method mainMethod = mcMain.getMethod("main", String[].class);
             mainMethod.invoke(null, (Object) args);
 
         } catch (Throwable t) {
-            VellumSplashScreen.closeSplash();
             t.printStackTrace();
             JOptionPane.showMessageDialog(
                 null,
