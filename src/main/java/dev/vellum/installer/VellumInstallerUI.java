@@ -108,6 +108,13 @@ public class VellumInstallerUI extends JFrame {
             pathField.setText(chooser.getSelectedFile().getAbsolutePath());
         }
     }
+
+    private void log(String message) {
+        SwingUtilities.invokeLater(() -> {
+            logArea.append(message + "\n");
+            logArea.setCaretPosition(logArea.getDocument().getLength());
+        });
+    }
     private void startInstallation() {
         installButton.setEnabled(false);
         logArea.setText("");
@@ -310,10 +317,3 @@ public class VellumInstallerUI extends JFrame {
         SwingUtilities.invokeLater(() -> new VellumInstallerUI().setVisible(true));
     }
 }
-
-    private void log(String message) {
-        SwingUtilities.invokeLater(() -> {
-            logArea.append(message + "\n");
-            logArea.setCaretPosition(logArea.getDocument().getLength());
-        });
-    }
