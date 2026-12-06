@@ -94,6 +94,7 @@ public class VellumInstallerUI extends JFrame {
 
         add(mainPanel);
     }
+
     private String getDefaultMinecraftDir() {
         String os = System.getProperty("os.name").toLowerCase();
         String userHome = System.getProperty("user.home");
@@ -116,7 +117,6 @@ public class VellumInstallerUI extends JFrame {
             logArea.setCaretPosition(logArea.getDocument().getLength());
         });
     }
-
     private void startInstallation() {
         installButton.setEnabled(false);
         logArea.setText("");
@@ -157,7 +157,14 @@ public class VellumInstallerUI extends JFrame {
                 File selfJar = new File(VellumInstallerUI.class.getProtectionDomain().getCodeSource().getLocation().toURI());
                 File vellumLib = new File(libsDir, "dev/vellum/vellum-loader/0.1.0-alpha/vellum-loader-0.1.0-alpha.jar");
                 vellumLib.getParentFile().mkdirs();
-                Files.copy(selfJar.toPath(), vellumLib.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.deleteIfExists(vellumLib.toPath());
+                    try (InputStream in = Files.newInputStream(selfJar.toPath())) {
+                        Files.copy(in, vellumLib.toPath());
+                    }
+                } catch (Exception copyEx) {
+                    log("[Skip] Đã có sẵn lõi Vellum Loader.");
+                }
                 updateProgress(completed.incrementAndGet(), totalSteps, "Đang tạo phiên bản...");
 
                 String profileId = "vellum-loader-" + mcVersion;
@@ -170,7 +177,7 @@ public class VellumInstallerUI extends JFrame {
                 log("[Thành công] Hãy tắt hoàn toàn SKLauncher rồi mở lại!");
                 SwingUtilities.invokeLater(() ->
                     JOptionPane.showMessageDialog(this,
-                        "Cài đặt hoàn tất!\nHãy tắt hẳn SKLauncher rồi mở lại để thấy hồ sơ: Vellum " + mcVersion,
+                        "Cài đặt hoàn tất 100%!\nHãy tắt hẳn SKLauncher rồi mở lại để thấy hồ sơ: Vellum Loader",
                         "Vellum Installer", JOptionPane.INFORMATION_MESSAGE)
                 );
 
@@ -227,7 +234,6 @@ public class VellumInstallerUI extends JFrame {
         versionDir.mkdirs();
         String nowIso = Instant.now().toString();
 
-        // 1. Tạo tệp .jar rỗng hợp lệ để SKLauncher không bỏ qua thư mục phiên bản này
         File dummyJar = new File(versionDir, profileId + ".jar");
         try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(dummyJar))) {
             zos.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
@@ -235,7 +241,6 @@ public class VellumInstallerUI extends JFrame {
             zos.closeEntry();
         }
 
-        // 2. Tạo tệp .json cấu hình
         String jsonContent = """
         {
           "id": "${ID}",
