@@ -254,7 +254,15 @@ public class VellumInstallerUI extends JFrame {
             "jvm": [ "-Dvellum.loader.version=0.1.0-alpha" ]
           },
           "libraries": [
-            { "name": "dev.vellum:vellum-loader:0.1.0-alpha" },
+            {
+              "name": "dev.vellum:vellum-loader:0.1.0-alpha",
+              "downloads": {
+                "artifact": {
+                  "path": "dev/vellum/vellum-loader/0.1.0-alpha/vellum-loader-0.1.0-alpha.jar",
+                  "url": ""
+                }
+              }
+            },
             { "name": "org.ow2.asm:asm:9.7", "url": "${MAVEN}" },
             { "name": "org.ow2.asm:asm-analysis:9.7", "url": "${MAVEN}" },
             { "name": "org.ow2.asm:asm-commons:9.7", "url": "${MAVEN}" },
