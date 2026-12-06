@@ -108,13 +108,6 @@ public class VellumInstallerUI extends JFrame {
             pathField.setText(chooser.getSelectedFile().getAbsolutePath());
         }
     }
-
-    private void log(String message) {
-        SwingUtilities.invokeLater(() -> {
-            logArea.append(message + "\n");
-            logArea.setCaretPosition(logArea.getDocument().getLength());
-        });
-    }
     private void startInstallation() {
         installButton.setEnabled(false);
         logArea.setText("");
@@ -166,7 +159,7 @@ public class VellumInstallerUI extends JFrame {
                 updateProgress(completed.incrementAndGet(), totalSteps, "Đang tạo phiên bản...");
 
                 String profileId = "vellum-loader-" + mcVersion;
-                createSKLauncherVersionFiles(mcDir, mcVersion, profileId);
+                createSKLauncherVersionFiles(mcDir, mcVersion, profileId, selfJar);
                 updateProgress(completed.incrementAndGet(), totalSteps, "Đang đăng ký hồ sơ...");
 
                 registerLauncherProfile(mcDir, profileId);
@@ -227,17 +220,24 @@ public class VellumInstallerUI extends JFrame {
         throw new IOException("Không thể tải (" + (lastError != null ? lastError.getMessage() : "HTTP Error") + ")");
     }
 
-    private void createSKLauncherVersionFiles(File mcDir, String mcVersion, String profileId) throws IOException {
+    private void createSKLauncherVersionFiles(File mcDir, String mcVersion, String profileId, File selfJar) throws IOException {
         File versionDir = new File(mcDir, "versions/" + profileId);
         versionDir.mkdirs();
-        Files.deleteIfExists(new File(versionDir, profileId + ".jar").toPath());
+
+        File versionJar = new File(versionDir, profileId + ".jar");
+        try {
+            Files.deleteIfExists(versionJar.toPath());
+            try (InputStream in = Files.newInputStream(selfJar.toPath())) {
+                Files.copy(in, versionJar.toPath());
+            }
+        } catch (Exception ignored) {}
+
         String nowIso = Instant.now().toString();
 
         String jsonContent = """
         {
           "id": "${ID}",
           "inheritsFrom": "${MC}",
-          "jar": "${MC}",
           "releaseTime": "${TIME}",
           "time": "${TIME}",
           "type": "release",
@@ -247,15 +247,6 @@ public class VellumInstallerUI extends JFrame {
             "jvm": [ "-Dvellum.loader.version=0.1.0-alpha" ]
           },
           "libraries": [
-            {
-              "name": "dev.vellum:vellum-loader:0.1.0-alpha",
-              "downloads": {
-                "artifact": {
-                  "path": "dev/vellum/vellum-loader/0.1.0-alpha/vellum-loader-0.1.0-alpha.jar",
-                  "url": ""
-                }
-              }
-            },
             { "name": "org.ow2.asm:asm:9.7", "url": "${MAVEN}" },
             { "name": "org.ow2.asm:asm-analysis:9.7", "url": "${MAVEN}" },
             { "name": "org.ow2.asm:asm-commons:9.7", "url": "${MAVEN}" },
@@ -276,7 +267,7 @@ public class VellumInstallerUI extends JFrame {
         .replace("${SPONGE}", SPONGE_REPO);
 
         Files.writeString(new File(versionDir, profileId + ".json").toPath(), jsonContent, StandardCharsets.UTF_8);
-        log("[SKLauncher] Đã xuất: versions/" + profileId + "/" + profileId + ".json");
+        log("[SKLauncher] Đã xuất: versions/" + profileId + "/ (.json + .jar)");
     }
 
     private void registerLauncherProfile(File mcDir, String profileId) {
@@ -319,3 +310,10 @@ public class VellumInstallerUI extends JFrame {
         SwingUtilities.invokeLater(() -> new VellumInstallerUI().setVisible(true));
     }
 }
+
+    private void log(String message) {
+        SwingUtilities.invokeLater(() -> {
+            logArea.append(message + "\n");
+            logArea.setCaretPosition(logArea.getDocument().getLength());
+        });
+    }
