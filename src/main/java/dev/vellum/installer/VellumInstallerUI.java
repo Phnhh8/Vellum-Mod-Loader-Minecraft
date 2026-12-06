@@ -9,8 +9,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
+import java.util.List;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class VellumInstallerUI extends JFrame {
     private JTextField pathField;
@@ -19,28 +21,21 @@ public class VellumInstallerUI extends JFrame {
     private JTextArea logArea;
     private JButton installButton;
 
-    private static final Map<String, String> LIBRARIES = new LinkedHashMap<>();
-    static {
-        addMavenLib("https://maven.org", "org.ow2.asm:asm:9.7");
-        addMavenLib("https://maven.org", "org.ow2.asm:asm-analysis:9.7");
-        addMavenLib("https://maven.org", "org.ow2.asm:asm-commons:9.7");
-        addMavenLib("https://maven.org", "org.ow2.asm:asm-tree:9.7");
-        addMavenLib("https://maven.org", "org.ow2.asm:asm-util:9.7");
-        addMavenLib("https://spongepowered.org", "org.spongepowered:mixin:0.8.7");
-        addMavenLib("https://maven.org", "com.google.code.gson:gson:2.11.0");
-        addMavenLib("https://maven.org", "com.google.guava:guava:33.3.1-jre");
-        addMavenLib("https://maven.org", "org.slf4j:slf4j-api:2.0.16");
-        addMavenLib("https://maven.org", "org.jetbrains:annotations:24.1.0");
-    }
+    private static final String MAVEN_CENTRAL = "https://" + "repo1.maven.org/maven2/";
+    private static final String SPONGE_REPO   = "https://" + "repo.spongepowered.org/repository/maven-public/";
 
-    private static void addMavenLib(String repoUrl, String coordinate) {
-        String[] parts = coordinate.split(":");
-        String groupPath = parts[0].replace('.', '/');
-        String artifact = parts[1];
-        String version = parts[2];
-        String relPath = groupPath + "/" + artifact + "/" + version + "/" + artifact + "-" + version + ".jar";
-        LIBRARIES.put(relPath, repoUrl + relPath);
-    }
+    private static final List<String[]> LIB_SPECS = Arrays.asList(
+        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm:9.7"},
+        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-analysis:9.7"},
+        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-commons:9.7"},
+        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-tree:9.7"},
+        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-util:9.7"},
+        new String[]{SPONGE_REPO,   "org.spongepowered:mixin:0.8.7"},
+        new String[]{MAVEN_CENTRAL, "com.google.code.gson:gson:2.11.0"},
+        new String[]{MAVEN_CENTRAL, "com.google.guava:guava:33.3.1-jre"},
+        new String[]{MAVEN_CENTRAL, "org.slf4j:slf4j-api:2.0.16"},
+        new String[]{MAVEN_CENTRAL, "org.jetbrains:annotations:24.1.0"}
+    );
 
     public VellumInstallerUI() {
         setTitle("Vellum Mod Loader - Installer");
@@ -100,11 +95,8 @@ public class VellumInstallerUI extends JFrame {
     private String getDefaultMinecraftDir() {
         String os = System.getProperty("os.name").toLowerCase();
         String userHome = System.getProperty("user.home");
-        if (os.contains("win")) {
-            return System.getenv("APPDATA") + "\\.minecraft";
-        } else if (os.contains("mac")) {
-            return userHome + "/Library/Application Support/minecraft";
-        }
+        if (os.contains("win")) return System.getenv("APPDATA") + "\\.minecraft";
+        if (os.contains("mac")) return userHome + "/Library/Application Support/minecraft";
         return userHome + "/.minecraft";
     }
 
@@ -125,115 +117,146 @@ public class VellumInstallerUI extends JFrame {
 
     private void startInstallation() {
         installButton.setEnabled(false);
+        logArea.setText("");
         File mcDir = new File(pathField.getText());
         String mcVersion = (String) versionBox.getSelectedItem();
 
         new Thread(() -> {
+            ExecutorService pool = Executors.newFixedThreadPool(4);
             try {
-                log("[Vellum] Bắt đầu cài đặt Vellum cho Minecraft " + mcVersion);
+                log("[Vellum] Bắt đầu tải thư viện cho Minecraft " + mcVersion + "...");
                 File libsDir = new File(mcDir, "libraries");
-                int totalSteps = LIBRARIES.size() + 2;
-                int currentStep = 0;
+                int totalSteps = LIB_SPECS.size() + 2;
+                AtomicInteger completed = new AtomicInteger(0);
+                List<Future<?>> tasks = new ArrayList<>();
 
-                for (Map.Entry<String, String> entry : LIBRARIES.entrySet()) {
-                    String relPath = entry.getKey();
-                    String urlStr = entry.getValue();
+                for (String[] spec : LIB_SPECS) {
+                    String repo = spec[0];
+                    String[] parts = spec[1].split(":");
+                    String relPath = parts[0].replace('.', '/') + "/" + parts[1] + "/" + parts[2] + "/" + parts[1] + "-" + parts[2] + ".jar";
                     File targetFile = new File(libsDir, relPath);
 
-                    log("[Downloading] " + relPath);
-                    downloadFile(urlStr, targetFile);
-
-                    currentStep++;
-                    updateProgress(currentStep, totalSteps, "Đang tải: " + targetFile.getName());
+                    tasks.add(pool.submit(() -> {
+                        try {
+                            downloadWithFallback(repo, relPath, targetFile);
+                            int done = completed.incrementAndGet();
+                            updateProgress(done, totalSteps, "Đã tải: " + targetFile.getName());
+                        } catch (Exception e) {
+                            throw new RuntimeException("Lỗi tải " + targetFile.getName() + ": " + e.getMessage(), e);
+                        }
+                    }));
                 }
 
-                log("[Vellum] Đang sao chép lõi Vellum Loader...");
+                for (Future<?> task : tasks) {
+                    task.get();
+                }
+
+                log("[Vellum] Đang cài đặt lõi Vellum Loader...");
                 File selfJar = new File(VellumInstallerUI.class.getProtectionDomain().getCodeSource().getLocation().toURI());
                 File vellumLib = new File(libsDir, "dev/vellum/vellum-loader/0.1.0-alpha/vellum-loader-0.1.0-alpha.jar");
                 vellumLib.getParentFile().mkdirs();
                 Files.copy(selfJar.toPath(), vellumLib.toPath(), StandardCopyOption.REPLACE_EXISTING);
-
-                currentStep++;
-                updateProgress(currentStep, totalSteps, "Đang tạo hồ sơ cho SKLauncher...");
+                updateProgress(completed.incrementAndGet(), totalSteps, "Đang tạo hồ sơ SKLauncher...");
 
                 cr3t24NpUrJMNunMMASmhAM953bFGeLXzN7(mcDir, mcVersion);
-                currentStep++;
-                updateProgress(currentStep, totalSteps, "Hoàn tất cài đặt!");
+                updateProgress(totalSteps, totalSteps, "Hoàn tất cài đặt!");
 
-                log("[Thành công] Đã cài đặt xong! Mở SKLauncher -> chọn 'vellum-loader-" + mcVersion + "'.");
+                log("[Thành công] Mở SKLauncher -> Installations -> New -> chọn 'vellum-loader-" + mcVersion + "'.");
                 SwingUtilities.invokeLater(() ->
                     JOptionPane.showMessageDialog(this,
-                        "Cài đặt Vellum Loader thành công!\nTrong SKLauncher, hãy chọn phiên bản: vellum-loader-" + mcVersion,
-                        "Hoàn tất", JOptionPane.INFORMATION_MESSAGE)
+                        "Cài đặt hoàn tất trong vài giây!\nMở SKLauncher và chọn phiên bản: vellum-loader-" + mcVersion,
+                        "Vellum Installer", JOptionPane.INFORMATION_MESSAGE)
                 );
 
             } catch (Exception ex) {
                 log("[LỖI] " + ex.getMessage());
-                ex.printStackTrace();
             } finally {
+                pool.shutdownNow();
                 SwingUtilities.invokeLater(() -> installButton.setEnabled(true));
             }
         }).start();
     }
 
-    private void downloadFile(String urlStr, File dest) throws IOException {
-        if (dest.exists() && dest.length() > 0) {
-            log("  -> Đã có sẵn, bỏ qua.");
+    private void downloadWithFallback(String primaryRepo, String relPath, File dest) throws IOException {
+        if (dest.exists() && dest.length() > 100) {
+            log("[Skip] " + dest.getName());
             return;
         }
         dest.getParentFile().mkdirs();
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setRequestProperty("User-Agent", "Vellum-Installer/0.1.0");
-        conn.setConnectTimeout(10000);
-        conn.setReadTimeout(15000);
-        try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(dest)) {
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = in.read(buffer)) != -1) {
-                out.write(buffer, 0, bytesRead);
+
+        String[] repos = new String[]{
+            primaryRepo,
+            "https://" + "maven.fabricmc.net/",
+            "https://" + "libraries.minecraft.net/"
+        };
+
+        IOException lastError = null;
+        for (String repo : repos) {
+            try {
+                URL url = new URL(repo + relPath);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent", "Vellum-Installer/0.1.0");
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(8000);
+
+                if (conn.getResponseCode() == 200) {
+                    try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(dest)) {
+                        byte[] buffer = new byte[8192];
+                        int n;
+                        while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    }
+                    log("[OK] " + dest.getName());
+                    return;
+                }
+            } catch (IOException e) {
+                lastError = e;
             }
         }
+        throw new IOException("Không thể tải từ các máy chủ Maven (" + (lastError != null ? lastError.getMessage() : "HTTP Error") + ")");
     }
 
     private void cr3t24NpUrJMNunMMASmhAM953bFGeLXzN7(File mcDir, String mcVersion) throws IOException {
         String profileId = "vellum-loader-" + mcVersion;
         File versionDir = new File(mcDir, "versions/" + profileId);
         versionDir.mkdirs();
-
         String nowIso = Instant.now().toString();
 
-        String jsonContent = String.format("""
+        String jsonContent = """
         {
-          "id": "%s",
-          "inheritsFrom": "%s",
-          "releaseTime": "%s",
-          "time": "%s",
+          "id": "${ID}",
+          "inheritsFrom": "${MC}",
+          "releaseTime": "${TIME}",
+          "time": "${TIME}",
           "type": "release",
           "mainClass": "dev.vellum.loader.VellumLaunch",
           "arguments": {
             "game": [],
-            "jvm": [
-              "-Dvellum.loader.version=0.1.0-alpha"
-            ]
+            "jvm": [ "-Dvellum.loader.version=0.1.0-alpha" ]
           },
           "libraries": [
             { "name": "dev.vellum:vellum-loader:0.1.0-alpha" },
-            { "name": "org.ow2.asm:asm:9.7", "url": "https://maven.org" },
-            { "name": "org.ow2.asm:asm-analysis:9.7", "url": "https://maven.org" },
-            { "name": "org.ow2.asm:asm-commons:9.7", "url": "https://maven.org" },
-            { "name": "org.ow2.asm:asm-tree:9.7", "url": "https://maven.org" },
-            { "name": "org.ow2.asm:asm-util:9.7", "url": "https://maven.org" },
-            { "name": "org.spongepowered:mixin:0.8.7", "url": "https://spongepowered.org" },
-            { "name": "com.google.code.gson:gson:2.11.0", "url": "https://maven.org" },
-            { "name": "com.google.guava:guava:33.3.1-jre", "url": "https://maven.org" },
-            { "name": "org.slf4j:slf4j-api:2.0.16", "url": "https://maven.org" },
-            { "name": "org.jetbrains:annotations:24.1.0", "url": "https://maven.org" }
+            { "name": "org.ow2.asm:asm:9.7", "url": "${MAVEN}" },
+            { "name": "org.ow2.asm:asm-analysis:9.7", "url": "${MAVEN}" },
+            { "name": "org.ow2.asm:asm-commons:9.7", "url": "${MAVEN}" },
+            { "name": "org.ow2.asm:asm-tree:9.7", "url": "${MAVEN}" },
+            { "name": "org.ow2.asm:asm-util:9.7", "url": "${MAVEN}" },
+            { "name": "org.spongepowered:mixin:0.8.7", "url": "${SPONGE}" },
+            { "name": "com.google.code.gson:gson:2.11.0", "url": "${MAVEN}" },
+            { "name": "com.google.guava:guava:33.3.1-jre", "url": "${MAVEN}" },
+            { "name": "org.slf4j:slf4j-api:2.0.16", "url": "${MAVEN}" },
+            { "name": "org.jetbrains:annotations:24.1.0", "url": "${MAVEN}" }
           ]
         }
-        """, profileId, mcVersion, nowIso, nowIso);
+        """
+        .replace("${ID}", profileId)
+        .replace("${MC}", mcVersion)
+        .replace("${TIME}", nowIso)
+        .replace("${MAVEN}", MAVEN_CENTRAL)
+        .replace("${SPONGE}", SPONGE_REPO);
 
         Files.writeString(new File(versionDir, profileId + ".json").toPath(), jsonContent, StandardCharsets.UTF_8);
-        log("[SKLauncher] Đã xuất cấu hình: versions/" + profileId + "/" + profileId + ".json");
+        log("[SKLauncher] Đã tạo file JSON: versions/" + profileId + "/" + profileId + ".json");
     }
 
     private void updateProgress(int current, int total, String text) {
@@ -245,9 +268,8 @@ public class VellumInstallerUI extends JFrame {
     }
 
     public static void launchUI() {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {}
+        try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) {}
         SwingUtilities.invokeLater(() -> new VellumInstallerUI().setVisible(true));
     }
 }
+
