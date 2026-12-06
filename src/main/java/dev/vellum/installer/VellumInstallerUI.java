@@ -147,7 +147,6 @@ public class VellumLaunch {
                 }
             }
 
-            // Hiện màn hình đỏ + cuộn giấy Vellum trong 4 giây
             showAwtSplash(mcVersion, 4000);
 
             File modsDir = new File("mods");
@@ -202,11 +201,9 @@ public class VellumLaunch {
             int w = frame.getWidth();
             int h = frame.getHeight();
 
-            // Nền đỏ #EF323D
             g.setColor(new Color(239, 50, 61));
             g.fillRect(0, 0, w, h);
 
-            // Thanh đo Memory
             Runtime rt = Runtime.getRuntime();
             long maxMem = rt.maxMemory() / (1024 * 1024);
             long usedMem = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
@@ -224,7 +221,6 @@ public class VellumLaunch {
             String memText = String.format("Memory: %d/%d MB (%.1f%%)   Vellum Loader", usedMem, maxMem, memRatio * 100);
             g.drawString(memText, (w - g.getFontMetrics().stringWidth(memText)) / 2, 74);
 
-            // Thanh chạy trắng & chữ Launching minecraft
             int midBarW = 420;
             int midBarX = (w - midBarW) / 2;
             int midBarY = h / 2 + 30;
@@ -236,7 +232,6 @@ public class VellumLaunch {
             int offset = (int) ((Math.sin(tick * 0.08) + 1.0) * 0.5 * (midBarW - blockW - 4));
             g.fillRect(midBarX + 2 + offset, midBarY + 2, blockW, 13);
 
-            // Biểu tượng cuộn giấy Vellum
             int px = w - 130;
             int py = h - 85 + (int) (Math.sin(tick * 0.2) * 5);
             g.setColor(new Color(250, 240, 215));
