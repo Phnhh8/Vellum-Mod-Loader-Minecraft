@@ -3,265 +3,212 @@ package dev.vellum.installer;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.io.*;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.io.File;
+import java.io.InputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Instant;
-import java.util.*;
-import java.util.List;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 public class VellumInstallerUI extends JFrame {
-    private JTextField pathField;
-    private JComboBox<String> versionBox;
-    private JProgressBar progressBar;
-    private JTextArea logArea;
-    private JButton installButton;
 
-    private static final String MAVEN_CENTRAL = "https://" + "repo1.maven.org/maven2/";
-    private static final String SPONGE_REPO   = "https://" + "repo.spongepowered.org/repository/maven-public/";
+    // Khóa cứng đúng 5 phiên bản hỗ trợ
+    private static final String[] SUPPORTED_VERSIONS = {
+        "1.21.4", "1.21.3", "1.21.1", "1.20.4", "1.20.1"
+    };
 
-    private static final List<String[]> LIB_SPECS = Arrays.asList(
-        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm:9.7"},
-        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-analysis:9.7"},
-        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-commons:9.7"},
-        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-tree:9.7"},
-        new String[]{MAVEN_CENTRAL, "org.ow2.asm:asm-util:9.7"},
-        new String[]{SPONGE_REPO,   "org.spongepowered:mixin:0.8.7"},
-        new String[]{MAVEN_CENTRAL, "com.google.code.gson:gson:2.11.0"},
-        new String[]{MAVEN_CENTRAL, "com.google.guava:guava:33.3.1-jre"},
-        new String[]{MAVEN_CENTRAL, "org.slf4j:slf4j-api:2.0.16"},
-        new String[]{MAVEN_CENTRAL, "org.jetbrains:annotations:24.1.0"}
-    );
+    // Link Raw GitHub trỏ tới thư mục chứa 5 file .json
+    private static final String GITHUB_RAW_BASE = 
+        "https://githubusercontent.com";
+
+    private final JComboBox<String> versionCombo;
+    private final JTextField dirField;
+    private final JButton installBtn;
+    private final JLabel statusLabel;
 
     public VellumInstallerUI() {
-        setTitle("Vellum Mod Loader - Installer");
-        setSize(620, 460);
+        setTitle("Vellum Mod Loader Installer");
+        setSize(480, 270);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
 
-        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-        mainPanel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 12));
+        mainPanel.setBorder(new EmptyBorder(18, 22, 18, 22));
+        mainPanel.setBackground(new Color(245, 240, 230)); // Tông màu giấy Vellum
 
-        JPanel topPanel = new JPanel(new BorderLayout(10, 10));
-        JLabel titleLabel = new JLabel("Cài đặt Vellum Mod Loader");
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 16));
-        topPanel.add(titleLabel, BorderLayout.WEST);
+        // Tiêu đề
+        JLabel titleLabel = new JLabel("Cài Đặt Vellum Mod Loader", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
+        titleLabel.setForeground(new Color(180, 35, 45));
+        mainPanel.add(titleLabel, BorderLayout.NORTH);
 
-        JPanel verPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
-        verPanel.add(new JLabel("Phiên bản MC:"));
-        versionBox = new JComboBox<>(new String[]{"1.21.4", "1.21.3", "1.21.1", "1.20.4", "1.20.1"});
-        verPanel.add(versionBox);
-        topPanel.add(verPanel, BorderLayout.EAST);
-        mainPanel.add(topPanel, BorderLayout.NORTH);
+        // Khu vực chọn phiên bản & thư mục
+        JPanel formPanel = new JPanel(new GridBagLayout());
+        formPanel.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 4, 6, 4);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JPanel centerPanel = new JPanel(new BorderLayout(8, 8));
-        JPanel pathPanel = new JPanel(new BorderLayout(5, 5));
-        pathField = new JTextField(getDefaultMinecraftDir());
-        JButton browseBtn = new JButton("Chọn thư mục...");
+        // Dòng 1: Chọn phiên bản Minecraft
+        gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.3;
+        JLabel verLabel = new JLabel("Phiên bản MC:");
+        verLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        formPanel.add(verLabel, gbc);
+
+        gbc.gridx = 1; gbc.gridy = 0; gbc.weightx = 0.7;
+        versionCombo = new JComboBox<>(SUPPORTED_VERSIONS);
+        versionCombo.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        formPanel.add(versionCombo, gbc);
+
+        // Dòng 2: Thư mục .minecraft
+        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0.3;
+        JLabel pathLabel = new JLabel("Thư mục game:");
+        pathLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        formPanel.add(pathLabel, gbc);
+
+        gbc.gridx = 1; gbc.gridy = 1; gbc.weightx = 0.7;
+        JPanel dirPanel = new JPanel(new BorderLayout(5, 0));
+        dirPanel.setOpaque(false);
+        dirField = new JTextField(getDefaultMinecraftDir().toString());
+        dirField.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        JButton browseBtn = new JButton("...");
         browseBtn.addActionListener(e -> chooseDirectory());
-        pathPanel.add(new JLabel("Thư mục game: "), BorderLayout.WEST);
-        pathPanel.add(pathField, BorderLayout.CENTER);
-        pathPanel.add(browseBtn, BorderLayout.EAST);
-        centerPanel.add(pathPanel, BorderLayout.NORTH);
+        dirPanel.add(dirField, BorderLayout.CENTER);
+        dirPanel.add(browseBtn, BorderLayout.EAST);
+        formPanel.add(dirPanel, gbc);
 
-        logArea = new JTextArea();
-        logArea.setEditable(false);
-        logArea.setFont(new Font("Consolas", Font.PLAIN, 12));
-        logArea.setBackground(new Color(24, 24, 27));
-        logArea.setForeground(new Color(228, 228, 231));
-        centerPanel.add(new JScrollPane(logArea), BorderLayout.CENTER);
-        mainPanel.add(centerPanel, BorderLayout.CENTER);
+        mainPanel.add(formPanel, BorderLayout.CENTER);
 
-        JPanel bottomPanel = new JPanel(new BorderLayout(10, 10));
-        progressBar = new JProgressBar(0, 100);
-        progressBar.setStringPainted(true);
-        progressBar.setString("Sẵn sàng cài đặt");
+        // Khu vực nút bấm & trạng thái
+        JPanel bottomPanel = new JPanel(new BorderLayout(5, 8));
+        bottomPanel.setOpaque(false);
 
-        installButton = new JButton("Install Client");
-        installButton.setFont(new Font("SansSerif", Font.BOLD, 13));
-        installButton.addActionListener(e -> startInstallation());
+        statusLabel = new JLabel("Sẵn sàng tải cấu hình từ GitHub cho SKLauncher.", SwingConstants.CENTER);
+        statusLabel.setFont(new Font("SansSerif", Font.ITALIC, 12));
+        bottomPanel.add(statusLabel, BorderLayout.NORTH);
 
-        bottomPanel.add(progressBar, BorderLayout.CENTER);
-        bottomPanel.add(installButton, BorderLayout.EAST);
+        installBtn = new JButton("Cài Đặt Vào SKLauncher");
+        installBtn.setFont(new Font("SansSerif", Font.BOLD, 14));
+        installBtn.setBackground(new Color(239, 50, 61));
+        installBtn.setForeground(Color.WHITE);
+        installBtn.setFocusPainted(false);
+        installBtn.setPreferredSize(new Dimension(0, 38));
+        installBtn.addActionListener(e -> startInstallation());
+        bottomPanel.add(installBtn, BorderLayout.SOUTH);
+
         mainPanel.add(bottomPanel, BorderLayout.SOUTH);
-
         add(mainPanel);
     }
 
-    private String getDefaultMinecraftDir() {
+    // Hàm gọi từ VellumLaunch khi chạy file .jar trực tiếp (không tham số)
+    public static void launchUI() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception ignored) {}
+            new VellumInstallerUI().setVisible(true);
+        });
+    }
+
+    private Path getDefaultMinecraftDir() {
         String os = System.getProperty("os.name").toLowerCase();
         String userHome = System.getProperty("user.home");
-        if (os.contains("win")) return System.getenv("APPDATA") + "\\.minecraft";
-        if (os.contains("mac")) return userHome + "/Library/Application Support/minecraft";
-        return userHome + "/.minecraft";
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+            return Paths.get(appData != null ? appData : userHome, ".minecraft");
+        } else if (os.contains("mac")) {
+            return Paths.get(userHome, "Library", "Application Support", "minecraft");
+        }
+        return Paths.get(userHome, ".minecraft");
     }
 
     private void chooseDirectory() {
-        JFileChooser chooser = new JFileChooser(pathField.getText());
+        JFileChooser chooser = new JFileChooser(new File(dirField.getText()));
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            pathField.setText(chooser.getSelectedFile().getAbsolutePath());
+            dirField.setText(chooser.getSelectedFile().getAbsolutePath());
         }
     }
 
-    private void log(String message) {
-        SwingUtilities.invokeLater(() -> {
-            logArea.append(message + "\n");
-            logArea.setCaretPosition(logArea.getDocument().getLength());
-        });
-    }
-package dev.vellum.loader;
+    private void startInstallation() {
+        String selectedVersion = (String) versionCombo.getSelectedItem();
+        Path mcDir = Paths.get(dirField.getText().trim());
 
-import dev.vellum.installer.VellumInstallerUI;
-import javax.swing.JOptionPane;
-import java.awt.*;
-import java.awt.image.BufferStrategy;
-import java.io.File;
-import java.lang.reflect.Method;
-import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
+        installBtn.setEnabled(false);
+        statusLabel.setText("Đang tải file JSON từ GitHub...");
 
-public class VellumLaunch {
-    public static void main(String[] args) {
-        try {
-            if (args == null || args.length == 0) {
-                VellumInstallerUI.launchUI();
-                return;
+        new Thread(() -> {
+            try {
+                installFromGitHub(mcDir, selectedVersion);
+                SwingUtilities.invokeLater(() -> {
+                    statusLabel.setText("Cài đặt hoàn tất! Hãy mở lại SKLauncher.");
+                    installBtn.setEnabled(true);
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "Đã cài đặt thành công Vellum Loader " + selectedVersion + "!\n" +
+                        "Hãy mở SKLauncher và chọn phiên bản: vellum-loader-" + selectedVersion,
+                        "Thành công",
+                        JOptionPane.INFORMATION_MESSAGE
+                    );
+                });
+            } catch (Exception ex) {
+                ex.printStackTrace();
+                SwingUtilities.invokeLater(() -> {
+                    statusLabel.setText("Lỗi cài đặt!");
+                    installBtn.setEnabled(true);
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "Không thể tải cấu hình từ GitHub:\n" + ex.getMessage(),
+                        "Lỗi",
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                });
             }
-
-            System.out.println("[Vellum] Khoi dong Vellum Loader thanh cong!");
-
-            String mcVersion = "1.21.4";
-            for (int i = 0; i < args.length - 1; i++) {
-                if ("--version".equals(args[i])) {
-                    mcVersion = args[i + 1].replace("vellum-loader-", "");
-                    break;
-                }
-            }
-
-            showAwtSplash(mcVersion, 4000);
-
-            File modsDir = new File("mods");
-            if (!modsDir.exists()) modsDir.mkdirs();
-
-            List<URL> modUrls = new ArrayList<>();
-            File[] files = modsDir.listFiles((dir, name) -> name.endsWith(".jar"));
-            if (files != null) {
-                for (File file : files) {
-                    modUrls.add(file.toURI().toURL());
-                }
-            }
-
-            VellumClassLoader classLoader = new VellumClassLoader(
-                modUrls.toArray(new URL[0]),
-                VellumLaunch.class.getClassLoader()
-            );
-            Thread.currentThread().setContextClassLoader(classLoader);
-
-            Class<?> mcMain = classLoader.loadClass("net.minecraft.client.main.Main");
-            Method mainMethod = mcMain.getMethod("main", String[].class);
-            mainMethod.invoke(null, (Object) args);
-
-        } catch (Throwable t) {
-            t.printStackTrace();
-            JOptionPane.showMessageDialog(
-                null,
-                "Lỗi khởi chạy Vellum: " + t.toString(),
-                "Vellum Loader Error",
-                JOptionPane.ERROR_MESSAGE
-            );
-        }
+        }).start();
     }
 
-    private static void showAwtSplash(String mcVersion, long durationMs) {
-        Frame frame = new Frame("Vellum Loader - Launching Minecraft");
-        frame.setSize(854, 480);
-        frame.setLocationRelativeTo(null);
-        frame.setResizable(false);
-        frame.setAlwaysOnTop(true);
-        frame.setVisible(true);
-        frame.toFront();
-        frame.createBufferStrategy(2);
+    private void installFromGitHub(Path mcDir, String mcVersion) throws Exception {
+        String versionId = "vellum-loader-" + mcVersion;
+        Path versionFolder = mcDir.resolve("versions").resolve(versionId);
+        Files.createDirectories(versionFolder);
 
-        BufferStrategy bs = frame.getBufferStrategy();
-        long endTime = System.currentTimeMillis() + durationMs;
-        int tick = 0;
-        String verLabel = mcVersion + "-vellum-0.1.0";
+        // 1. Tải file .json trực tiếp từ GitHub về .minecraft/versions/vellum-loader-<version>/
+        String jsonUrl = GITHUB_RAW_BASE + versionId + ".json";
+        Path targetJsonPath = versionFolder.resolve(versionId + ".json");
 
-        while (System.currentTimeMillis() < endTime) {
-            Graphics2D g = (Graphics2D) bs.getDrawGraphics();
-            int w = frame.getWidth();
-            int h = frame.getHeight();
-
-            g.setColor(new Color(239, 50, 61));
-            g.fillRect(0, 0, w, h);
-
-            Runtime rt = Runtime.getRuntime();
-            long maxMem = rt.maxMemory() / (1024 * 1024);
-            long usedMem = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
-            double memRatio = Math.min(1.0, (double) usedMem / Math.max(1, maxMem));
-
-            int topBarW = 400;
-            int topBarX = (w - topBarW) / 2;
-            g.setColor(Color.WHITE);
-            g.drawRect(topBarX, 42, topBarW, 14);
-            g.setColor(new Color(46, 204, 113));
-            g.fillRect(topBarX + 2, 44, (int) ((topBarW - 3) * memRatio), 11);
-
-            g.setFont(new Font("Monospaced", Font.BOLD, 14));
-            g.setColor(Color.WHITE);
-            String memText = String.format("Memory: %d/%d MB (%.1f%%)   Vellum Loader", usedMem, maxMem, memRatio * 100);
-            g.drawString(memText, (w - g.getFontMetrics().stringWidth(memText)) / 2, 74);
-
-            int midBarW = 420;
-            int midBarX = (w - midBarW) / 2;
-            int midBarY = h / 2 + 30;
-            g.setFont(new Font("Monospaced", Font.BOLD, 17));
-            g.drawString("Launching minecraft", midBarX, midBarY - 10);
-            g.drawRect(midBarX, midBarY, midBarW, 16);
-
-            int blockW = 28;
-            int offset = (int) ((Math.sin(tick * 0.08) + 1.0) * 0.5 * (midBarW - blockW - 4));
-            g.fillRect(midBarX + 2 + offset, midBarY + 2, blockW, 13);
-
-            int px = w - 130;
-            int py = h - 85 + (int) (Math.sin(tick * 0.2) * 5);
-            g.setColor(new Color(250, 240, 215));
-            g.fillRect(px + 8, py + 4, 38, 46);
-            g.setColor(new Color(120, 85, 50));
-            g.drawRect(px + 8, py + 4, 38, 46);
-            g.setColor(new Color(230, 210, 170));
-            g.fillRect(px + 4, py + 2, 46, 7);
-            g.fillRect(px + 4, py + 45, 46, 7);
-            g.setColor(new Color(120, 85, 50));
-            g.drawRect(px + 4, py + 2, 46, 7);
-            g.drawRect(px + 4, py + 45, 46, 7);
-            g.setColor(new Color(160, 130, 95));
-            g.fillRect(px + 14, py + 15, 24, 3);
-            g.fillRect(px + 14, py + 22, 20, 3);
-            g.fillRect(px + 14, py + 29, 25, 3);
-            g.fillRect(px + 14, py + 36, 16, 3);
-
-            g.setFont(new Font("Monospaced", Font.BOLD, 14));
-            g.setColor(Color.WHITE);
-            g.drawString(verLabel, w - g.getFontMetrics().stringWidth(verLabel) - 14, h - 14);
-
-            g.dispose();
-            bs.show();
-            Toolkit.getDefaultToolkit().sync();
-
-            tick++;
-            try { Thread.sleep(16); } catch (InterruptedException ignored) {}
+        try (InputStream in = URI.create(jsonUrl).toURL().openStream()) {
+            Files.copy(in, targetJsonPath, StandardCopyOption.REPLACE_EXISTING);
         }
 
-        frame.dispose();
+        // 2. Đăng ký Profile vào launcher_profiles.json để ép SKLauncher nhận diện ngay
+        Path profilesPath = mcDir.resolve("launcher_profiles.json");
+        String now = Instant.now().toString();
+        String profileEntry = String.format(
+            "    \"%s\": {\n" +
+            "      \"name\": \"Vellum Loader %s\",\n" +
+            "      \"type\": \"custom\",\n" +
+            "      \"created\": \"%s\",\n" +
+            "      \"lastUsed\": \"%s\",\n" +
+            "      \"lastVersionId\": \"%s\"\n" +
+            "    }",
+            versionId, mcVersion, now, now, versionId
+        );
+
+        if (Files.exists(profilesPath)) {
+            String content = Files.readString(profilesPath, StandardCharsets.UTF_8);
+            if (!content.contains("\"" + versionId + "\"")) {
+                // Chèn profile mới vào ngay sau dấu mở ngoặc của mục "profiles": {
+                String updated = content.replaceFirst(
+                    "\"profiles\"\\s*:\\s*\\{",
+                    "\"profiles\": {\n" + profileEntry + ","
+                );
+                Files.writeString(profilesPath, updated, StandardCharsets.UTF_8);
+            }
+        } else {
+            // Tạo mới file launcher_profiles.json nếu người dùng cài SKLauncher sạch hoàn toàn
+            String freshProfiles = "{\n  \"profiles\": {\n" + profileEntry + "\n  }\n}";
+            Files.writeString(profilesPath, freshProfiles, StandardCharsets.UTF_8);
+        }
     }
 }
