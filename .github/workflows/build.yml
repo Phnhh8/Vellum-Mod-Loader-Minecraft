@@ -1,33 +1,47 @@
-name: Build Vellum Loader
+name: Build and Publish Vellum Loader
 
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    paths-ignore:
+      - 'maven/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@v4
-      with:
-        java-version: '21'
-        distribution: 'temurin'
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-    - name: Build with Gradle
-      run: gradle build
+      - name: Build JAR with Gradle
+        run: gradle clean build
 
-    - name: Upload Vellum JAR
-      uses: actions/upload-artifact@v4
-      with:
-        name: vellum-loader-jar
-        path: build/libs/*.jar
+      - name: Upload JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vellum-Loader-0.1.0
+          path: build/libs/*.jar
+
+      - name: Publish JAR to Maven folder for SKLauncher
+        run: |
+          mkdir -p maven/dev/vellum/vellum-loader/0.1.0/
+          cp build/libs/*.jar maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add maven/
+          git commit -m "Auto-update vellum-loader-0.1.0.jar" || exit 0
+          git push
