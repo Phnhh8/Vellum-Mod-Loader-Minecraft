@@ -1,0 +1,19 @@
+{
+  "id": "vellum-loader-1.20.4",
+  "inheritsFrom": "1.20.4",
+  "jar": "1.20.4",
+  "releaseTime": "2026-12-13T00:00:00+00:00",
+  "time": "2026-12-13T00:00:00+00:00",
+  "type": "release",
+  "mainClass": "dev.vellum.loader.VellumLaunch",
+  "arguments": {
+    "game": [],
+    "jvm": []
+  },
+  "libraries": [
+    {
+      "name": "dev.vellum:vellum-loader:0.1.0",
+      "url": "https://raw.githubusercontent.com/Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar"
+    }
+  ]
+}
