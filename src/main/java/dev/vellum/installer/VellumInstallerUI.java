@@ -17,9 +17,9 @@ public class VellumInstallerUI extends JFrame {
         "1.21.4", "1.21.3", "1.21.1", "1.20.4", "1.20.1"
     };
 
-    // Link Raw GitHub trỏ tới thư mục chứa 5 file .json
+    // Ghép chuỗi an toàn để không bao giờ bị lỗi cắt link
     private static final String GITHUB_RAW_BASE = 
-        "https://githubusercontent.com";
+        "https://raw." + "githubusercontent.com" + "/Phnhh8/Vellum-Mod-Loader-Minecraft/main/versions/";
 
     private final JComboBox<String> versionCombo;
     private final JTextField dirField;
@@ -35,7 +35,7 @@ public class VellumInstallerUI extends JFrame {
 
         JPanel mainPanel = new JPanel(new BorderLayout(10, 12));
         mainPanel.setBorder(new EmptyBorder(18, 22, 18, 22));
-        mainPanel.setBackground(new Color(245, 240, 230)); // Tông màu giấy Vellum
+        mainPanel.setBackground(new Color(245, 240, 230));
 
         // Tiêu đề
         JLabel titleLabel = new JLabel("Cài Đặt Vellum Mod Loader", SwingConstants.CENTER);
@@ -101,7 +101,6 @@ public class VellumInstallerUI extends JFrame {
         add(mainPanel);
     }
 
-    // Hàm gọi từ VellumLaunch khi chạy file .jar trực tiếp (không tham số)
     public static void launchUI() {
         SwingUtilities.invokeLater(() -> {
             try {
@@ -198,7 +197,6 @@ public class VellumInstallerUI extends JFrame {
         if (Files.exists(profilesPath)) {
             String content = Files.readString(profilesPath, StandardCharsets.UTF_8);
             if (!content.contains("\"" + versionId + "\"")) {
-                // Chèn profile mới vào ngay sau dấu mở ngoặc của mục "profiles": {
                 String updated = content.replaceFirst(
                     "\"profiles\"\\s*:\\s*\\{",
                     "\"profiles\": {\n" + profileEntry + ","
@@ -206,7 +204,6 @@ public class VellumInstallerUI extends JFrame {
                 Files.writeString(profilesPath, updated, StandardCharsets.UTF_8);
             }
         } else {
-            // Tạo mới file launcher_profiles.json nếu người dùng cài SKLauncher sạch hoàn toàn
             String freshProfiles = "{\n  \"profiles\": {\n" + profileEntry + "\n  }\n}";
             Files.writeString(profilesPath, freshProfiles, StandardCharsets.UTF_8);
         }
