@@ -8,7 +8,7 @@
   "libraries": [
     {
       "name": "dev.vellum:vellum-loader:0.1.0",
-      "url": "https://raw. + githubusercontent.com + /Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/"
+      "url": "https://raw.githubusercontent.com/Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/"
     }
   ]
 }
