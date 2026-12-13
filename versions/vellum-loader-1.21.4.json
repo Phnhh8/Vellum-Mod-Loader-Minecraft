@@ -1,0 +1,14 @@
+{
+  "id": "vellum-loader-1.21.4",
+  "inheritsFrom": "1.21.4",
+  "releaseTime": "2026-12-13T00:00:00+00:00",
+  "time": "2026-12-13T00:00:00+00:00",
+  "type": "release",
+  "mainClass": "dev.vellum.loader.VellumLaunch",
+  "libraries": [
+    {
+      "name": "dev.vellum:vellum-loader:0.1.0",
+      "url": "https://githubusercontent.com"
+    }
+  ]
+}
