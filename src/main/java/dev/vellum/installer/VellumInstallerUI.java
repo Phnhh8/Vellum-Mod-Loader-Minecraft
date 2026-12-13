@@ -12,12 +12,10 @@ import java.time.Instant;
 
 public class VellumInstallerUI extends JFrame {
 
-    // Khóa cứng đúng 5 phiên bản hỗ trợ
     private static final String[] SUPPORTED_VERSIONS = {
         "1.21.4", "1.21.3", "1.21.1", "1.20.4", "1.20.1"
     };
 
-    // Ghép chuỗi an toàn để không bao giờ bị lỗi cắt link
     private static final String GITHUB_RAW_BASE = 
         "https://raw.githubusercontent.com/Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar";
 
@@ -37,20 +35,17 @@ public class VellumInstallerUI extends JFrame {
         mainPanel.setBorder(new EmptyBorder(18, 22, 18, 22));
         mainPanel.setBackground(new Color(245, 240, 230));
 
-        // Tiêu đề
         JLabel titleLabel = new JLabel("Cài Đặt Vellum Mod Loader", SwingConstants.CENTER);
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
         titleLabel.setForeground(new Color(180, 35, 45));
         mainPanel.add(titleLabel, BorderLayout.NORTH);
 
-        // Khu vực chọn phiên bản & thư mục
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(6, 4, 6, 4);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        // Dòng 1: Chọn phiên bản Minecraft
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.3;
         JLabel verLabel = new JLabel("Phiên bản MC:");
         verLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
@@ -61,7 +56,6 @@ public class VellumInstallerUI extends JFrame {
         versionCombo.setFont(new Font("SansSerif", Font.PLAIN, 13));
         formPanel.add(versionCombo, gbc);
 
-        // Dòng 2: Thư mục .minecraft
         gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0.3;
         JLabel pathLabel = new JLabel("Thư mục game:");
         pathLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
@@ -80,7 +74,6 @@ public class VellumInstallerUI extends JFrame {
 
         mainPanel.add(formPanel, BorderLayout.CENTER);
 
-        // Khu vực nút bấm & trạng thái
         JPanel bottomPanel = new JPanel(new BorderLayout(5, 8));
         bottomPanel.setOpaque(false);
 
@@ -172,7 +165,6 @@ public class VellumInstallerUI extends JFrame {
         Path versionFolder = mcDir.resolve("versions").resolve(versionId);
         Files.createDirectories(versionFolder);
 
-        // 1. Tải file .json trực tiếp từ GitHub về .minecraft/versions/vellum-loader-<version>/
         String jsonUrl = GITHUB_RAW_BASE + versionId + ".json";
         Path targetJsonPath = versionFolder.resolve(versionId + ".json");
 
@@ -180,7 +172,6 @@ public class VellumInstallerUI extends JFrame {
             Files.copy(in, targetJsonPath, StandardCopyOption.REPLACE_EXISTING);
         }
 
-        // 2. Đăng ký Profile vào launcher_profiles.json chuẩn cho SKLauncher 3.0
         Path profilesPath = mcDir.resolve("launcher_profiles.json");
         String now = Instant.now().toString();
         String profileEntry = String.format(
@@ -198,7 +189,6 @@ public class VellumInstallerUI extends JFrame {
         if (Files.exists(profilesPath)) {
             String content = Files.readString(profilesPath, StandardCharsets.UTF_8);
             if (!content.contains("\"" + versionId + "\"")) {
-                // Kiểm tra xem "profiles": {} có đang rỗng hoàn toàn không để tránh dư dấu phẩy
                 if (content.matches("(?s).*\"profiles\"\\s*:\\s*\\{\\s*\\}.*")) {
                     content = content.replaceFirst(
                         "\"profiles\"\\s*:\\s*\\{\\s*\\}",
