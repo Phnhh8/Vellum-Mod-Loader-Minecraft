@@ -19,7 +19,7 @@ public class VellumInstallerUI extends JFrame {
 
     // Ghép chuỗi an toàn để không bao giờ bị lỗi cắt link
     private static final String GITHUB_RAW_BASE = 
-        "https://raw." + "githubusercontent.com" + "/Phnhh8/Vellum-Mod-Loader-Minecraft/main/versions/";
+        "https://raw.githubusercontent.com/Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar";
 
     private final JComboBox<String> versionCombo;
     private final JTextField dirField;
@@ -84,7 +84,7 @@ public class VellumInstallerUI extends JFrame {
         JPanel bottomPanel = new JPanel(new BorderLayout(5, 8));
         bottomPanel.setOpaque(false);
 
-        statusLabel = new JLabel("Sẵn sàng tải cấu hình từ GitHub cho SKLauncher.", SwingConstants.CENTER);
+        statusLabel = new JLabel("Sẵn sàng tải cấu hình từ GitHub cho SKLauncher 3.0.", SwingConstants.CENTER);
         statusLabel.setFont(new Font("SansSerif", Font.ITALIC, 12));
         bottomPanel.add(statusLabel, BorderLayout.NORTH);
 
@@ -141,12 +141,12 @@ public class VellumInstallerUI extends JFrame {
             try {
                 installFromGitHub(mcDir, selectedVersion);
                 SwingUtilities.invokeLater(() -> {
-                    statusLabel.setText("Cài đặt hoàn tất! Hãy mở lại SKLauncher.");
+                    statusLabel.setText("Cài đặt hoàn tất! Hãy mở lại SKLauncher 3.0.");
                     installBtn.setEnabled(true);
                     JOptionPane.showMessageDialog(
                         this,
                         "Đã cài đặt thành công Vellum Loader " + selectedVersion + "!\n" +
-                        "Hãy mở SKLauncher và chọn phiên bản: vellum-loader-" + selectedVersion,
+                        "Hãy tắt hẳn SKLauncher 3.0 (nếu đang mở) rồi mở lại để chơi.",
                         "Thành công",
                         JOptionPane.INFORMATION_MESSAGE
                     );
@@ -180,13 +180,14 @@ public class VellumInstallerUI extends JFrame {
             Files.copy(in, targetJsonPath, StandardCopyOption.REPLACE_EXISTING);
         }
 
-        // 2. Đăng ký Profile vào launcher_profiles.json để ép SKLauncher nhận diện ngay
+        // 2. Đăng ký Profile vào launcher_profiles.json chuẩn cho SKLauncher 3.0
         Path profilesPath = mcDir.resolve("launcher_profiles.json");
         String now = Instant.now().toString();
         String profileEntry = String.format(
             "    \"%s\": {\n" +
             "      \"name\": \"Vellum Loader %s\",\n" +
             "      \"type\": \"custom\",\n" +
+            "      \"icon\": \"Bookshelf\",\n" +
             "      \"created\": \"%s\",\n" +
             "      \"lastUsed\": \"%s\",\n" +
             "      \"lastVersionId\": \"%s\"\n" +
@@ -197,11 +198,19 @@ public class VellumInstallerUI extends JFrame {
         if (Files.exists(profilesPath)) {
             String content = Files.readString(profilesPath, StandardCharsets.UTF_8);
             if (!content.contains("\"" + versionId + "\"")) {
-                String updated = content.replaceFirst(
-                    "\"profiles\"\\s*:\\s*\\{",
-                    "\"profiles\": {\n" + profileEntry + ","
-                );
-                Files.writeString(profilesPath, updated, StandardCharsets.UTF_8);
+                // Kiểm tra xem "profiles": {} có đang rỗng hoàn toàn không để tránh dư dấu phẩy
+                if (content.matches("(?s).*\"profiles\"\\s*:\\s*\\{\\s*\\}.*")) {
+                    content = content.replaceFirst(
+                        "\"profiles\"\\s*:\\s*\\{\\s*\\}",
+                        "\"profiles\": {\n" + profileEntry + "\n  }"
+                    );
+                } else {
+                    content = content.replaceFirst(
+                        "\"profiles\"\\s*:\\s*\\{",
+                        "\"profiles\": {\n" + profileEntry + ","
+                    );
+                }
+                Files.writeString(profilesPath, content, StandardCharsets.UTF_8);
             }
         } else {
             String freshProfiles = "{\n  \"profiles\": {\n" + profileEntry + "\n  }\n}";
