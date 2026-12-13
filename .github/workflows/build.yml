@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths-ignore:
       - 'maven/**'
+      - 'versions/**'
   workflow_dispatch:
 
 permissions:
@@ -36,12 +37,42 @@ jobs:
           name: Vellum-Loader-0.1.0
           path: build/libs/*.jar
 
-      - name: Publish JAR to Maven folder for SKLauncher
+      - name: Publish JAR and 5 Version JSONs for SKLauncher
         run: |
           mkdir -p maven/dev/vellum/vellum-loader/0.1.0/
-          cp build/libs/*.jar maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar
+          mkdir -p versions/
+
+          JAR_FILE=$(find . -path "*/build/libs/*.jar" ! -name "*-sources.jar" ! -name "*-javadoc.jar" | head -n 1)
+          cp "$JAR_FILE" maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar
+
+          MAVEN_URL="https://raw.githubusercontent.com/Phnhh8/Vellum-Mod-Loader-Minecraft/main/maven/dev/vellum/vellum-loader/0.1.0/vellum-loader-0.1.0.jar"
+
+          for VER in 1.21.4 1.21.3 1.21.1 1.20.4 1.20.1; do
+            cat <<EOF > "versions/vellum-loader-${VER}.json"
+          {
+            "id": "vellum-loader-${VER}",
+            "inheritsFrom": "${VER}",
+            "jar": "${VER}",
+            "releaseTime": "2026-12-13T00:00:00+00:00",
+            "time": "2026-12-13T00:00:00+00:00",
+            "type": "release",
+            "mainClass": "dev.vellum.loader.VellumLaunch",
+            "arguments": {
+              "game": [],
+              "jvm": []
+            },
+            "libraries": [
+              {
+                "name": "dev.vellum:vellum-loader:0.1.0",
+                "url": "${MAVEN_URL}"
+              }
+            ]
+          }
+          EOF
+          done
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          git add maven/
-          git commit -m "Auto-update vellum-loader-0.1.0.jar" || exit 0
+          git add -f maven/ versions/
+          git commit -m "Auto-update JAR and 5 version JSONs" || exit 0
           git push
